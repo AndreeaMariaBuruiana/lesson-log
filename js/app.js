@@ -3,13 +3,7 @@
 import * as D from './dates.js';
 import { indexedDbDao } from './db.js';
 import { icon } from './icons.js';
-import {
-  DEFAULT_REMINDERS, HOMEWORK_REMINDER_OPTIONS, LOCATION_LABELS, REMINDER_OPTIONS, STATUS_LABELS, formatPrice,
-} from './lesson.js';
-import {
-  dismiss, dismissedKeys, notificationPermission, requestNotificationPermission, scheduleReminders,
-} from './notifications.js';
-import { dueReminders } from './reminders.js';
+import { GRADES, LOCATION_LABELS, STATUS_LABELS, formatPrice } from './lesson.js';
 import { LessonRepository } from './repository.js';
 import {
   FILTERS, finishedLessons, nextLessonEndMs, overlappingLessons, weekAgenda, weekView,
@@ -89,7 +83,7 @@ function renderList() {
   const showEmptyState = loaded && lessons.length === 0 && listState.filter === 'ALL';
 
   let html = '';
-  if (loaded) html += listHeader(summary) + remindersPanel(all) + summaryCard(summary);
+  if (loaded) html += listHeader(summary) + summaryCard(summary);
   if (loaded && !showEmptyState) html += filterRow();
 
   if (!loaded) {
@@ -123,41 +117,8 @@ function renderList() {
       case 'next-week': changeWeek(7); break;
       case 'filter': listState.filter = target.dataset.filter; renderList(); break;
       case 'backup': showBackupDialog(); break;
-      case 'dismiss': dismiss(target.dataset.key); renderList(); break;
-      case 'homework-done': markHomeworkCorrected(Number(target.dataset.id), target); break;
     }
   };
-}
-
-function remindersPanel(all) {
-  const due = dueReminders(all, Date.now(), dismissedKeys());
-  if (due.length === 0) return '';
-  return `<section class="reminders" aria-label="Reminders">${due.map((r) => {
-    const homework = r.kind === 'HOMEWORK';
-    return `<div class="card reminder ${homework ? 'reminder-homework' : ''}">
-      <span class="reminder-icon">${icon(homework ? 'homework' : 'bell', 18)}</span>
-      <div class="reminder-body">
-        <button class="reminder-text" data-action="edit" data-id="${r.lessonId}">
-          <strong>${esc(r.title)}</strong>
-          <span class="small muted">${esc(r.body)}</span>
-        </button>
-        ${homework ? `<button class="mini-btn" data-action="homework-done" data-id="${r.lessonId}">${icon('check', 16)} Mark corrected</button>` : ''}
-      </div>
-      <button class="icon-btn" data-action="dismiss" data-key="${esc(r.key)}" aria-label="Dismiss">${icon('close', 18)}</button>
-    </div>`;
-  }).join('')}</section>`;
-}
-
-async function markHomeworkCorrected(id, button) {
-  const lesson = repo.findLoaded(id);
-  if (!lesson?.homework) return;
-  button.disabled = true;
-  try {
-    await repo.update({ ...lesson, homework: { ...lesson.homework, corrected: true } });
-  } catch (e) {
-    button.disabled = false;
-    alert(e.message);
-  }
 }
 
 function changeWeek(days) {
@@ -169,7 +130,7 @@ function listHeader(summary) {
   return `<header class="list-header">
     <div class="greeting-row">
       <p class="muted">Hi, Andreea</p>
-      <button class="icon-btn" data-action="backup" aria-label="Settings">${icon('more', 22)}</button>
+      <button class="icon-btn" data-action="backup" aria-label="Backup">${icon('more', 22)}</button>
     </div>
     <div class="week-row">
       <h1>${summary.isCurrentWeek ? 'This week' : 'Week'}</h1>
@@ -217,8 +178,8 @@ function lessonCard(l) {
     <span class="avatar">${esc(initials(l.studentName))}</span>
     <span class="lesson-main">
       <strong class="lesson-name">${esc(l.studentName)}</strong>
-      <span class="small muted lesson-time with-icon">${esc(l.startTime)} · ${l.durationMinutes} min
-        ${l.reminders?.length && l.status === 'SCHEDULED' ? `<span class="flag" title="Reminder on">${icon('bell', 13)}</span>` : ''}</span>
+      ${l.grade ? `<span class="muted">Grade ${l.grade}</span>` : ''}
+      <span class="small muted lesson-time">${esc(l.startTime)} · ${l.durationMinutes} min</span>
       <span class="small muted with-icon">${icon(online ? 'laptop' : 'place', 14)} ${LOCATION_LABELS[l.location]}</span>
       ${l.homework && !l.homework.corrected ? `<span class="small with-icon homework-flag">${icon('homework', 14)} Homework to correct</span>` : ''}
     </span>
@@ -338,32 +299,18 @@ function pickerField({ name, label, type, value, iconName }) {
   </div>`;
 }
 
-function toggleChips(name, options, selectedValues) {
-  return `<div class="toggle-chips" data-name="${name}" role="group">${options.map(([value, label]) => `
-    <button type="button" class="chip" data-value="${value}" aria-pressed="${selectedValues.includes(value)}">${esc(label)}</button>`).join('')}
+function gradeField(grade) {
+  return `<div class="field" data-field="grade">
+    <label for="f-grade">Grade</label>
+    <div class="picker">
+      <select id="f-grade" name="grade">
+        <option value="" ${grade ? '' : 'selected'} disabled>Choose</option>
+        ${GRADES.map((g) => `<option value="${g}" ${g === grade ? 'selected' : ''}>Grade ${g}</option>`).join('')}
+      </select>
+      ${icon('chevronDown')}
+    </div>
+    <p class="field-error" data-error-for="grade"></p>
   </div>`;
-}
-
-/** What the user can do about system notifications; empty when they are on. */
-function notificationHint() {
-  switch (notificationPermission()) {
-    case 'granted':
-      return '';
-    case 'default':
-      return `<p class="hint">Reminders show at the top of your lessons.
-        <button type="button" class="link-btn" data-action="enable-notifications">Turn on notifications</button>
-        to also get them as notifications while LessonLog is open.</p>`;
-    case 'denied':
-      return '<p class="hint">Notifications are blocked for LessonLog in the iPhone Settings. Reminders still show at the top of your lessons.</p>';
-    default:
-      return '<p class="hint">Reminders show at the top of your lessons. For notifications, open LessonLog from the Home Screen (iOS 16.4 or later).</p>';
-  }
-}
-
-async function enableNotifications(onDone) {
-  const result = await requestNotificationPermission().catch(() => 'denied');
-  if (result === 'granted') refreshReminderTimers();
-  onDone();
 }
 
 /** The seven days of one week, with every lesson and the one being edited. */
@@ -411,18 +358,20 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
   const l = initial ?? {
     studentName: '', date: D.today(), startTime: '17:00', durationMinutes: 60,
     price: '', paid: false, location: 'IN_PERSON', status: 'SCHEDULED', notes: '',
-    reminders: DEFAULT_REMINDERS, homework: null,
+    grade: null, homework: null,
   };
   const durationText = String(l.durationMinutes);
   const customDuration = !PRESET_DURATIONS.includes(durationText);
-  const reminders = (l.reminders ?? []).map(String);
-  const homework = l.homework ?? { notes: '', corrected: false, remindMinutesBefore: 1440 };
+  const homework = l.homework ?? { notes: '', corrected: false };
 
   app.innerHTML = `<div class="screen form-screen">
     ${topBar(title)}
     <form id="lesson-form" class="lesson-form" novalidate>
       <div class="fields">
-        ${textField({ name: 'studentName', label: 'Student name', value: l.studentName, placeholder: 'e.g. Maria Pop' })}
+        <div class="two-columns">
+          ${textField({ name: 'studentName', label: 'Student name', value: l.studentName, placeholder: 'e.g. Maria Pop' })}
+          ${gradeField(l.grade)}
+        </div>
         <div class="two-columns">
           ${pickerField({ name: 'date', label: 'Date', type: 'date', value: l.date, iconName: 'calendar' })}
           ${pickerField({ name: 'startTime', label: 'Start time', type: 'time', value: l.startTime, iconName: 'clock' })}
@@ -452,28 +401,18 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
         ${textField({ name: 'notes', label: 'Notes', value: l.notes, placeholder: 'Topics, homework, or reminders...', multiline: true })}
 
         <section class="form-section">
-          <h2 class="section-title">${icon('bell', 18)} Reminders</h2>
-          <div class="field">
-            <span class="label">Remind me before the lesson</span>
-            ${toggleChips('reminders', REMINDER_OPTIONS.map((o) => [String(o.minutes), o.label]), reminders)}
-            <p class="small muted">Tap to choose one or more. None selected means no reminder.</p>
-          </div>
+          <h2 class="section-title">${icon('homework', 18)} Homework</h2>
           <label class="switch-row" for="f-hasHomework">
-            <span><strong>Homework to correct</strong><span class="small muted">Get asked if you corrected it before this lesson</span></span>
+            <span><strong>Homework to correct</strong><span class="small muted">Keep notes about homework you still have to correct</span></span>
             <input id="f-hasHomework" name="hasHomework" type="checkbox" class="switch" ${l.homework ? 'checked' : ''}>
           </label>
           <div class="homework-fields" data-role="homework" ${l.homework ? '' : 'hidden'}>
             ${textField({ name: 'homeworkNotes', label: 'Homework notes', value: homework.notes, placeholder: 'e.g. Exercises 3-7, page 42', multiline: true })}
-            <div class="field">
-              <span class="label">Ask me before the lesson</span>
-              ${segmented('homeworkRemind', HOMEWORK_REMINDER_OPTIONS.map((o) => [String(o.minutes), o.label]), String(homework.remindMinutesBefore))}
-            </div>
             <label class="switch-row" for="f-homeworkCorrected">
-              <span><strong>Corrected</strong><span class="small muted">No more reminders for this homework</span></span>
+              <span><strong>Corrected</strong><span class="small muted">Removes the “Homework to correct” mark</span></span>
               <input id="f-homeworkCorrected" name="homeworkCorrected" type="checkbox" class="switch" ${homework.corrected ? 'checked' : ''}>
             </label>
           </div>
-          <div data-role="notification-hint">${notificationHint()}</div>
         </section>
       </div>
       <div class="form-actions">
@@ -502,6 +441,7 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
 
     const errors = {
       studentName: value('studentName') ? null : 'Student name is required',
+      grade: GRADES.includes(Number(value('grade'))) ? null : 'Choose a grade',
       date: D.isValidIsoDate(value('date')) ? null : 'Choose a date',
       startTime: D.isValidTime(value('startTime').slice(0, 5)) ? null : 'Choose a start time',
       customDuration: duration > 0 ? null : 'Duration must be greater than 0',
@@ -509,6 +449,7 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
     };
     const lesson = {
       studentName: value('studentName'),
+      grade: Number(value('grade')) || null,
       date: value('date'),
       startTime: value('startTime').slice(0, 5),
       durationMinutes: duration,
@@ -517,14 +458,8 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
       location: selected('location'),
       status: selected('status'),
       notes: value('notes'),
-      reminders: [...form.querySelectorAll('.toggle-chips[data-name="reminders"] [aria-pressed="true"]')]
-        .map((b) => Number(b.dataset.value)),
       homework: form.elements.hasHomework.checked
-        ? {
-          notes: value('homeworkNotes'),
-          corrected: form.elements.homeworkCorrected.checked,
-          remindMinutesBefore: Number(selected('homeworkRemind')),
-        }
+        ? { notes: value('homeworkNotes'), corrected: form.elements.homeworkCorrected.checked }
         : null,
     };
     if (initial) lesson.id = initial.id;
@@ -598,11 +533,6 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
       paintCalendar();
       return;
     }
-    const chip = event.target.closest('.toggle-chips button');
-    if (chip) {
-      chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
-      return;
-    }
     const target = event.target.closest('[data-action]');
     switch (target?.dataset.action) {
       case 'back': closeScreen(); break;
@@ -613,11 +543,6 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
         form.elements.date.value = target.dataset.date;
         paintErrors(read().errors);
         paintCalendar();
-        break;
-      case 'enable-notifications':
-        enableNotifications(() => {
-          form.querySelector('[data-role="notification-hint"]').innerHTML = notificationHint();
-        });
         break;
     }
   };
@@ -678,16 +603,8 @@ function showDeleteDialog(lesson) {
 
 function showBackupDialog() {
   const count = repo.lessons?.length ?? 0;
-  const notificationsOn = notificationPermission() === 'granted';
   openDialog(`
-    <h2>Settings</h2>
-    <div class="dialog-section">
-      <h3>${icon('bell', 18)} Notifications</h3>
-      ${notificationsOn
-        ? '<p class="muted">On. You get each reminder as a notification while LessonLog is open; reminders that came while it was closed wait at the top of your lessons.</p>'
-        : `<div data-role="notification-hint">${notificationHint()}</div>`}
-    </div>
-    <h3 class="dialog-subtitle">Backup</h3>
+    <h2>Backup</h2>
     <p class="muted">Your ${count === 1 ? 'lesson is' : `${count} lessons are`} saved only on this phone.
       Export a backup now and then and keep it in Files or iCloud Drive.</p>
     <p class="banner" data-role="message" hidden></p>
@@ -707,8 +624,6 @@ function showBackupDialog() {
     };
 
     dialog.querySelector('[data-action="close"]').onclick = closeDialog;
-    const enable = dialog.querySelector('[data-action="enable-notifications"]');
-    if (enable) enable.onclick = () => enableNotifications(showBackupDialog);
     dialog.querySelector('[data-action="export"]').onclick = () =>
       exportBackup().catch((e) => say(`Could not export the backup. ${e.message}`, true));
     dialog.querySelector('[data-action="import"]').onclick = () => fileInput.click();
@@ -766,14 +681,6 @@ async function exportBackup() {
 
 // ---------------------------------------------------------------- start
 
-/** Sets the notification timers again; a timer that fires also shows the reminder in the list. */
-function refreshReminderTimers() {
-  if (repo.lessons === null) return;
-  scheduleReminders(repo.lessons, () => {
-    if (currentRoute().name === 'list') renderList();
-  });
-}
-
 let finishTimer = null;
 let completing = false;
 
@@ -806,17 +713,15 @@ async function completeFinishedLessons() {
 repo.subscribe(() => {
   if (currentRoute().name === 'list') renderList();
   else refreshFormCalendar?.();
-  refreshReminderTimers();
   completeFinishedLessons();
 });
 
 window.addEventListener('hashchange', showRoute);
 
-// After a night in the background, "Today" / "Tomorrow" must move on, and iOS has paused the timers.
+// After a night in the background, "Today" / "Tomorrow" must move on, and iOS has paused the timer.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (currentRoute().name === 'list') renderList();
-  refreshReminderTimers();
   completeFinishedLessons();
 });
 

@@ -214,27 +214,6 @@ h1, h2, h3, p { margin: 0; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------------------------------------------------------------- reminders (list) */
-
-.reminders { display: flex; flex-direction: column; gap: 8px; }
-.reminder {
-  display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 14px;
-  border-left: 4px solid var(--primary);
-}
-.reminder-homework { border-left-color: var(--tertiary); }
-.reminder-icon {
-  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--primary-container); color: var(--primary);
-}
-.reminder-homework .reminder-icon { background: color-mix(in srgb, var(--tertiary) 15%, transparent); color: var(--tertiary); }
-.reminder-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.reminder-text { display: flex; flex-direction: column; text-align: left; width: 100%; overflow-wrap: anywhere; }
-.mini-btn {
-  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; border-radius: 999px;
-  background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 600;
-}
-
-.flag { display: inline-flex; color: var(--primary); margin-left: 2px; }
 .homework-flag { color: var(--tertiary); font-weight: 500; }
 
 /* ---------------------------------------------------------------- buttons */
@@ -304,6 +283,12 @@ h1, h2, h3, p { margin: 0; }
   border: 0; background: transparent; font-size: 16px; outline: none; padding: 0;
   -webkit-appearance: none; appearance: none; text-align: left;
 }
+.picker select {
+  flex: 1; min-width: 0; height: 100%; padding: 0;
+  border: 0; background: transparent; font: inherit; font-size: 16px; color: inherit; outline: none;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+}
+.picker select:has(option[value='']:checked) { color: var(--muted); }
 .picker input::-webkit-date-and-time-value { text-align: left; }
 /* Desktop Chrome draws its own picker icon; make it invisible and stretch it over the whole
    field, so a tap anywhere opens the picker and only our icon shows. (iOS Safari has none.) */
@@ -364,9 +349,6 @@ h1, h2, h3, p { margin: 0; }
 .dialog-stack { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 8px; }
 @keyframes fade-in { from { opacity: 0; } }
 
-.dialog-section { width: 100%; display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--track); }
-.dialog h3 { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 16px; }
-.dialog-subtitle { margin-top: 4px; }
 
 /* ---------------------------------------------------------------- week calendar (form) */
 
@@ -397,16 +379,12 @@ h1, h2, h3, p { margin: 0; }
 .cal-warning { display: flex; align-items: center; gap: 6px; color: var(--error); font-size: 13px; padding: 8px 8px 2px; }
 .small-loading { padding: 24px 0; }
 
-/* ---------------------------------------------------------------- reminders (form) */
+/* ---------------------------------------------------------------- homework (form) */
 
 .form-section { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; border-top: 1px solid var(--track); }
 .section-title { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-weight: 700; font-size: 20px; }
 .section-title .icon { color: var(--primary); }
-.toggle-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.toggle-chips .chip[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
 .homework-fields {
   display: flex; flex-direction: column; gap: 16px; padding: 16px;
   border-radius: 16px; background: color-mix(in srgb, var(--tertiary) 7%, transparent);
 }
-.hint { font-size: 13px; color: var(--muted); }
-.link-btn { color: var(--primary); font-weight: 600; text-decoration: underline; }

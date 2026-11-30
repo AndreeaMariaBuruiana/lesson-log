@@ -18,18 +18,8 @@ Aceleași ecrane și reguli ca aplicația Android: lista pe săptămână cu sum
 - **Backup** (butonul `•••` de pe ecranul principal) exportă toate lecțiile într-un fișier `.json` și le poate importa înapoi.
 - **Calendarul săptămânii** pe ecranul de adăugare / editare: arată toate lecțiile din săptămâna datei alese, cu lecția nouă evidențiată. O zi se alege și cu o atingere pe ea, iar dacă ora se suprapune cu altă lecție apare un avertisment (`weekAgenda`, `overlappingLessons` din `js/week.js`).
 - **Lecțiile terminate trec singure pe Done** (o lecție *Scheduled* devine *Done* după ce i se termină ora) și apar estompate în listă. **Earned so far** adună lecțiile ținute (*Done*), plătite sau nu; banii neîncasați se văd la *unpaid*.
-- **Remindere** pentru fiecare lecție (`js/reminders.js`, `js/notifications.js`):
-  - înainte de lecție: 2 zile, 1 zi, 3 ore, 1 oră sau 15 minute, oricâte deodată;
-  - **temă de corectat**: notițe despre temă și o întrebare „ai corectat-o?” cu cel mult o zi înainte de lecție. Nu mai vine după ce bifezi *Corrected* (în lecție sau direct din reminder).
-
-### Cum ajung reminderele (fără server)
-
-Pe iPhone, o aplicație web nu poate programa singură o notificare pentru mai târziu (Apple permite doar notificări trimise de un server). De aceea:
-
-- reminderele venite cât timp aplicația a fost închisă apar **sus pe ecranul principal**, până le închizi cu ✕;
-- cât timp aplicația e deschisă, fiecare reminder vine și ca **notificare**, la minutul lui. Notificările se pornesc din `•••` → *Turn on notifications* și merg doar cu aplicația deschisă de pe ecranul principal (iOS 16.4 sau mai nou).
-
-Ce reminder ai închis se ține minte doar pe telefon (în `localStorage`), nu intră în backup.
+- **Clasa elevului** (5–8), aleasă dintr-o listă, în loc de materie. Lecțiile mai vechi, fără clasă, o primesc când le editezi.
+- **Temă de corectat** la fiecare lecție: notițe despre temă și bifa *Corrected*. Până o bifezi, lecția apare în listă cu „Homework to correct”.
 
 ## 1. Încercat pe calculator
 

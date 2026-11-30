@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import { addDays, dayLabel, mondayOf } from '../js/dates.js';
 import { validateLesson } from '../js/lesson.js';
 import { LessonRepository, StorageError } from '../js/repository.js';
-import { allReminders, dueReminders, lessonStartMs, upcomingReminders } from '../js/reminders.js';
-import { finishedLessons, nextLessonEndMs, overlappingLessons, weekAgenda, weekView } from '../js/week.js';
+import {
+  finishedLessons, lessonStartMs, nextLessonEndMs, overlappingLessons, weekAgenda, weekView,
+} from '../js/week.js';
 
 class FakeDao {
   rows = new Map();
@@ -125,68 +126,21 @@ test('validateLesson rejects impossible dates', () => {
   assert.equal(validateLesson(lesson()).price, 80);
 });
 
-test('validateLesson keeps reminders and homework, and accepts old lessons without them', () => {
-  const old = validateLesson(lesson());
-  assert.deepEqual(old.reminders, []);
+test('validateLesson keeps grade and homework, and accepts old lessons without them', () => {
+  const old = validateLesson({ ...lesson(), subject: 'Math', reminders: [1440] });
+  assert.equal(old.grade, null);
   assert.equal(old.homework, null);
+  assert.equal('subject' in old || 'reminders' in old, false);
 
-  const withAll = validateLesson(lesson({
-    reminders: [60, 1440, 60, 7],
-    homework: { notes: ' ex. 3-7 ', corrected: false, remindMinutesBefore: 99999 },
+  const full = validateLesson(lesson({
+    grade: '7', homework: { notes: ' ex. 3-7 ', corrected: false, remindMinutesBefore: 1440 },
   }));
-  assert.deepEqual(withAll.reminders, [1440, 60]); // unknown and repeated values are dropped
-  assert.deepEqual(withAll.homework, { notes: 'ex. 3-7', corrected: false, remindMinutesBefore: 1440 });
+  assert.equal(full.grade, 7);
+  assert.deepEqual(full.homework, { notes: 'ex. 3-7', corrected: false });
+  assert.throws(() => validateLesson(lesson({ grade: 9 })), /bad grade/);
 });
 
 const at = (date, time) => lessonStartMs({ date, startTime: time });
-const HOUR = 3_600_000;
-
-test('reminders: lesson and homework reminders fire before the start, in time order', () => {
-  const all = [
-    lesson({ id: 1, date: '2026-12-02', startTime: '17:00', reminders: [1440, 60] }),
-    lesson({ id: 2, date: '2026-12-02', startTime: '10:00', reminders: [],
-      homework: { notes: 'p. 42', corrected: false, remindMinutesBefore: 720 } }),
-  ];
-  const now = at('2026-11-30', '12:00');
-  const list = allReminders(all, now);
-  assert.deepEqual(list.map((r) => [r.lessonId, r.kind, r.atMs]), [
-    [1, 'LESSON', at('2026-12-01', '17:00')],
-    [2, 'HOMEWORK', at('2026-12-01', '22:00')],
-    [1, 'LESSON', at('2026-12-02', '16:00')],
-  ]);
-  assert.equal(list[0].body, 'Lesson tomorrow at 17:00.');
-  assert.equal(list[1].body, 'Have you corrected it? Lesson tomorrow at 10:00. p. 42');
-});
-
-test('reminders: due, dismissed, corrected, cancelled and past lessons', () => {
-  const hw = { notes: '', corrected: false, remindMinutesBefore: 1440 };
-  const all = [
-    lesson({ id: 1, date: '2026-12-01', startTime: '17:00', reminders: [1440], homework: hw }),
-    lesson({ id: 2, date: '2026-12-01', startTime: '17:00', reminders: [1440], homework: { ...hw, corrected: true } }),
-    lesson({ id: 3, date: '2026-12-01', startTime: '17:00', reminders: [1440], status: 'CANCELLED' }),
-    lesson({ id: 4, date: '2026-11-30', startTime: '09:00', reminders: [60] }), // already started
-  ];
-  const now = at('2026-11-30', '18:00');
-  const due = dueReminders(all, now);
-  assert.deepEqual(due.map((r) => [r.lessonId, r.kind]), [[1, 'LESSON'], [1, 'HOMEWORK'], [2, 'LESSON']]);
-
-  const dismissed = new Set([due[0].key]);
-  assert.equal(dueReminders(all, now, dismissed).length, 2);
-
-  // Moving the lesson gives new keys, so the reminder comes back for the new time.
-  const moved = [{ ...all[0], startTime: '18:00' }];
-  assert.equal(dueReminders(moved, now, dismissed).length, 2);
-
-  // Shown the next morning, the text follows the day it is read.
-  assert.equal(dueReminders(all, at('2026-12-01', '08:00'))[0].body, 'Lesson today at 17:00.');
-});
-
-test('reminders: upcoming within the horizon only', () => {
-  const all = [lesson({ id: 1, date: '2026-12-03', startTime: '17:00', reminders: [2880, 1440, 60] })];
-  const now = at('2026-12-01', '18:00');
-  assert.deepEqual(upcomingReminders(all, now, 24 * HOUR).map((r) => r.atMs), [at('2026-12-02', '17:00')]);
-});
-
 test('week agenda: seven days, the edited lesson replaces its saved version', () => {
   const all = [
     lesson({ id: 1, date: '2026-12-01', startTime: '18:00' }),

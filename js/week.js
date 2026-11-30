@@ -1,7 +1,6 @@
 // What the list screen shows for one week: the same rules as LessonListViewModel.
 
-import { addDays, formatDay, formatDayMonth, mondayOf } from './dates.js';
-import { lessonStartMs } from './reminders.js';
+import { addDays, formatDay, formatDayMonth, mondayOf, parseIso } from './dates.js';
 
 export const FILTERS = [
   { id: 'ALL', label: 'All' },
@@ -85,6 +84,14 @@ export function overlappingLessons(allLessons, draft) {
       return s < end && start < s + l.durationMinutes;
     })
     .sort(byDateAndTime);
+}
+
+/** The moment the lesson starts, in milliseconds (local time). */
+export function lessonStartMs(lesson) {
+  const [h, m] = lesson.startTime.split(':').map(Number);
+  const start = parseIso(lesson.date);
+  start.setHours(h, m, 0, 0);
+  return start.getTime();
 }
 
 export const lessonEndMs = (lesson) => lessonStartMs(lesson) + lesson.durationMinutes * 60_000;

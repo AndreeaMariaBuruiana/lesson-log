@@ -4,7 +4,7 @@
 // Strategy: answer from the cache at once, and refresh the cache in the background,
 // so a new version you publish is used from the next launch on.
 
-const CACHE = 'lesson-log-v2';
+const CACHE = 'lesson-log-v3';
 
 const APP_FILES = [
   './',
@@ -16,8 +16,6 @@ const APP_FILES = [
   'js/db.js',
   'js/icons.js',
   'js/lesson.js',
-  'js/notifications.js',
-  'js/reminders.js',
   'js/repository.js',
   'js/week.js',
   'fonts/fraunces_semibold.ttf',
@@ -58,20 +56,6 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
       return (await fresh) ?? (await cache.match('index.html')) ?? Response.error();
-    }),
-  );
-});
-
-// Tapping a reminder notification opens LessonLog on that lesson.
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = new URL(event.notification.data?.url ?? '', self.registration.scope).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
-      const open = windows[0];
-      if (!open) return self.clients.openWindow(url);
-      await open.focus();
-      return open.navigate(url).catch(() => undefined);
     }),
   );
 });
