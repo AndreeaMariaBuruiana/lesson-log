@@ -1,0 +1,10 @@
+{
+  "name": "lesson-log-personal",
+  "private": true,
+  "type": "module",
+  "description": "LessonLog as an installable web app for iPhone (personal use).",
+  "scripts": {
+    "test": "node --test",
+    "start": "node tools/serve.mjs"
+  }
+}
