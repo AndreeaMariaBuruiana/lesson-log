@@ -47,7 +47,7 @@ export function allReminders(lessons, nowMs) {
         lessonId: lesson.id,
         atMs,
         startMs,
-        title: `${lesson.studentName} · ${lesson.subject}`,
+        title: `Lesson with ${lesson.studentName}`,
         body: `Lesson ${whenText(lesson, atMs, nowMs)}.`,
       });
     }

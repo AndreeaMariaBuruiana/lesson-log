@@ -26,7 +26,7 @@ class FakeDao {
 }
 
 const lesson = (over = {}) => ({
-  studentName: 'Maria Pop', subject: 'Math', date: '2026-11-30', startTime: '17:00',
+  studentName: 'Maria Pop', date: '2026-11-30', startTime: '17:00',
   durationMinutes: 60, price: 80, paid: false, location: 'IN_PERSON', status: 'SCHEDULED', notes: '', ...over,
 });
 

@@ -58,7 +58,6 @@ export function validateLesson(raw, { requireId = false } = {}) {
 
   const lesson = {
     studentName: String(raw.studentName ?? '').trim(),
-    subject: String(raw.subject ?? '').trim(),
     date: raw.date,
     startTime: raw.startTime,
     durationMinutes: Number(raw.durationMinutes),
@@ -72,7 +71,6 @@ export function validateLesson(raw, { requireId = false } = {}) {
   };
 
   if (!lesson.studentName) fail('missing student name');
-  if (!lesson.subject) fail('missing subject');
   if (!isValidIsoDate(lesson.date)) fail('bad date');
   if (!isValidTime(lesson.startTime)) fail('bad start time');
   if (!Number.isInteger(lesson.durationMinutes) || lesson.durationMinutes <= 0) fail('bad duration');

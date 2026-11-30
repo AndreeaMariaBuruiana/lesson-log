@@ -215,7 +215,6 @@ function lessonCard(l) {
     <span class="avatar">${esc(initials(l.studentName))}</span>
     <span class="lesson-main">
       <strong class="lesson-name">${esc(l.studentName)}</strong>
-      <span class="muted">${esc(l.subject)}</span>
       <span class="small muted lesson-time with-icon">${esc(l.startTime)} · ${l.durationMinutes} min
         ${l.reminders?.length && l.status === 'SCHEDULED' ? `<span class="flag" title="Reminder on">${icon('bell', 13)}</span>` : ''}</span>
       <span class="small muted with-icon">${icon(online ? 'laptop' : 'place', 14)} ${LOCATION_LABELS[l.location]}</span>
@@ -306,7 +305,7 @@ function isStillOn(id) {
   return route.name === 'edit' && route.id === id;
 }
 
-const PRESET_DURATIONS = ['30', '45', '60', '90'];
+const PRESET_DURATIONS = ['60', '90', '120'];
 
 function segmented(name, options, selected) {
   return `<div class="segmented" data-name="${name}" role="group">${options.map(([value, label]) => `
@@ -408,7 +407,7 @@ let refreshFormCalendar = null;
 
 function renderForm({ title, initial, buttonText, onSave, onDelete }) {
   const l = initial ?? {
-    studentName: '', subject: '', date: D.today(), startTime: '17:00', durationMinutes: 60,
+    studentName: '', date: D.today(), startTime: '17:00', durationMinutes: 60,
     price: '', paid: false, location: 'IN_PERSON', status: 'SCHEDULED', notes: '',
     reminders: DEFAULT_REMINDERS, homework: null,
   };
@@ -421,10 +420,7 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
     ${topBar(title)}
     <form id="lesson-form" class="lesson-form" novalidate>
       <div class="fields">
-        <div class="two-columns">
-          ${textField({ name: 'studentName', label: 'Student name', value: l.studentName, placeholder: 'e.g. Maria Pop' })}
-          ${textField({ name: 'subject', label: 'Subject', value: l.subject, placeholder: 'e.g. Math' })}
-        </div>
+        ${textField({ name: 'studentName', label: 'Student name', value: l.studentName, placeholder: 'e.g. Maria Pop' })}
         <div class="two-columns">
           ${pickerField({ name: 'date', label: 'Date', type: 'date', value: l.date, iconName: 'calendar' })}
           ${pickerField({ name: 'startTime', label: 'Start time', type: 'time', value: l.startTime, iconName: 'clock' })}
@@ -504,7 +500,6 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
 
     const errors = {
       studentName: value('studentName') ? null : 'Student name is required',
-      subject: value('subject') ? null : 'Subject is required',
       date: D.isValidIsoDate(value('date')) ? null : 'Choose a date',
       startTime: D.isValidTime(value('startTime').slice(0, 5)) ? null : 'Choose a start time',
       customDuration: duration > 0 ? null : 'Duration must be greater than 0',
@@ -512,7 +507,6 @@ function renderForm({ title, initial, buttonText, onSave, onDelete }) {
     };
     const lesson = {
       studentName: value('studentName'),
-      subject: value('subject'),
       date: value('date'),
       startTime: value('startTime').slice(0, 5),
       durationMinutes: duration,
@@ -653,7 +647,7 @@ function showDeleteDialog(lesson) {
   openDialog(`
     <div class="dialog-icon danger">${icon('delete', 24)}</div>
     <h2>Delete this lesson?</h2>
-    <p class="muted">${esc(lesson.studentName)} · ${esc(lesson.subject)} · ${esc(D.formatWeekdayDayMonth(lesson.date))}, ${esc(lesson.startTime)}
+    <p class="muted">${esc(lesson.studentName)} · ${esc(D.formatWeekdayDayMonth(lesson.date))}, ${esc(lesson.startTime)}
       will be removed. This can't be undone.</p>
     <p class="banner" data-role="error" hidden></p>
     <div class="dialog-buttons">
