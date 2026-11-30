@@ -157,6 +157,8 @@ h1, h2, h3, p { margin: 0; }
 .lesson { display: flex; gap: 12px; padding: 16px; }
 .lesson:active { filter: brightness(0.97); }
 .lesson.cancelled { opacity: 0.5; }
+/* Done lessons step back, so the ones still to come stand out. */
+.lesson.done { opacity: 0.55; filter: grayscale(0.6); box-shadow: none; }
 .avatar {
   width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
   display: grid; place-items: center;

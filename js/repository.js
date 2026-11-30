@@ -55,6 +55,21 @@ export class LessonRepository {
     });
   }
 
+  /** Marks the given lessons as done in one go (lessons that ended). Missing ones are skipped. */
+  markDone(ids) {
+    return this.#operation('Could not mark the lessons as done.', async () => {
+      const wanted = new Set(ids);
+      const done = new Map();
+      for (const lesson of this.#cache ?? []) {
+        if (!wanted.has(lesson.id) || lesson.status === 'DONE') continue;
+        const updated = { ...lesson, status: 'DONE' };
+        if ((await this.#dao.update(updated)) === 1) done.set(lesson.id, updated);
+      }
+      if (done.size) this.#updateCache((list) => list.map((l) => done.get(l.id) ?? l));
+      return done.size;
+    });
+  }
+
   delete(id) {
     return this.#operation('Could not delete the lesson.', async () => {
       if ((await this.#dao.deleteById(id)) === 0) this.#reportMissing(id);

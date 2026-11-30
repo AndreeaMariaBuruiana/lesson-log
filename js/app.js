@@ -11,7 +11,9 @@ import {
 } from './notifications.js';
 import { dueReminders } from './reminders.js';
 import { LessonRepository } from './repository.js';
-import { FILTERS, overlappingLessons, weekAgenda, weekView } from './week.js';
+import {
+  FILTERS, finishedLessons, nextLessonEndMs, overlappingLessons, weekAgenda, weekView,
+} from './week.js';
 
 const repo = new LessonRepository(indexedDbDao);
 const app = document.getElementById('app');
@@ -211,7 +213,7 @@ function initials(name) {
 function lessonCard(l) {
   const online = l.location === 'ONLINE';
   const statusClass = { SCHEDULED: 'pill-scheduled', DONE: 'pill-done', CANCELLED: 'pill-cancelled' }[l.status];
-  return `<button class="card lesson ${l.status === 'CANCELLED' ? 'cancelled' : ''}" data-action="edit" data-id="${l.id}">
+  return `<button class="card lesson ${{ CANCELLED: 'cancelled', DONE: 'done' }[l.status] ?? ''}" data-action="edit" data-id="${l.id}">
     <span class="avatar">${esc(initials(l.studentName))}</span>
     <span class="lesson-main">
       <strong class="lesson-name">${esc(l.studentName)}</strong>
@@ -772,10 +774,40 @@ function refreshReminderTimers() {
   });
 }
 
+let finishTimer = null;
+let completing = false;
+
+/**
+ * A scheduled lesson becomes done by itself once it has ended. Runs after every change of the list
+ * and when the app comes back; while the app is open, a timer waits for the next lesson to end.
+ */
+async function completeFinishedLessons() {
+  if (repo.lessons === null || completing) return;
+  clearTimeout(finishTimer);
+  const now = Date.now();
+  const finished = finishedLessons(repo.lessons, now);
+  if (finished.length) {
+    completing = true;
+    try {
+      await repo.markDone(finished.map((l) => l.id));
+    } catch (e) {
+      console.warn('Finished lessons not marked as done', e); // tried again on the next launch
+      return;
+    } finally {
+      completing = false;
+    }
+  }
+  const next = nextLessonEndMs(repo.lessons, Date.now());
+  if (next !== null && next - Date.now() < 24 * 60 * 60 * 1000) {
+    finishTimer = setTimeout(completeFinishedLessons, next - Date.now() + 1000);
+  }
+}
+
 repo.subscribe(() => {
   if (currentRoute().name === 'list') renderList();
   else refreshFormCalendar?.();
   refreshReminderTimers();
+  completeFinishedLessons();
 });
 
 window.addEventListener('hashchange', showRoute);
@@ -785,6 +817,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (currentRoute().name === 'list') renderList();
   refreshReminderTimers();
+  completeFinishedLessons();
 });
 
 // Ask Safari not to clear the database when the phone runs low on space.

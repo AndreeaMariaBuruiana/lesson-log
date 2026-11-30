@@ -7,7 +7,7 @@ import { addDays, dayLabel, mondayOf } from '../js/dates.js';
 import { validateLesson } from '../js/lesson.js';
 import { LessonRepository, StorageError } from '../js/repository.js';
 import { allReminders, dueReminders, lessonStartMs, upcomingReminders } from '../js/reminders.js';
-import { overlappingLessons, weekAgenda, weekView } from '../js/week.js';
+import { finishedLessons, nextLessonEndMs, overlappingLessons, weekAgenda, weekView } from '../js/week.js';
 
 class FakeDao {
   rows = new Map();
@@ -216,4 +216,42 @@ test('overlapping lessons: same day, times cross, cancelled and itself ignored',
   assert.deepEqual(overlappingLessons(all, draft).map((l) => l.id), [1, 2]);
   assert.deepEqual(overlappingLessons(all, { ...draft, startTime: '19:00' }), []);
   assert.deepEqual(overlappingLessons(all, { ...all[0] }).map((l) => l.id), []); // 17:00-18:00 just touches 18:00
+});
+
+test('finished lessons: scheduled ones whose end has passed', () => {
+  const all = [
+    lesson({ id: 1, date: '2026-11-30', startTime: '16:00', durationMinutes: 60 }), // ended 17:00
+    lesson({ id: 2, date: '2026-11-30', startTime: '16:30', durationMinutes: 90 }), // ends 18:00
+    lesson({ id: 3, date: '2026-11-30', startTime: '10:00', status: 'CANCELLED' }),
+    lesson({ id: 4, date: '2026-11-29', startTime: '10:00', status: 'DONE' }),
+  ];
+  const now = at('2026-11-30', '17:00');
+  assert.deepEqual(finishedLessons(all, now).map((l) => l.id), [1]);
+  assert.equal(nextLessonEndMs(all, now), at('2026-11-30', '18:00'));
+  assert.equal(nextLessonEndMs(all, at('2026-11-30', '18:00')), null);
+});
+
+test('markDone updates the table and the list once, and skips missing lessons', async () => {
+  const dao = new FakeDao();
+  const repo = new LessonRepository(dao);
+  await repo.loadOnce();
+  const a = await repo.add(lesson());
+  const b = await repo.add(lesson({ studentName: 'Ion' }));
+  dao.rows.delete(b); // gone from the table meanwhile
+  let notified = 0;
+  repo.subscribe(() => notified++);
+  assert.equal(await repo.markDone([a, b, 99]), 1);
+  assert.equal(repo.findLoaded(a).status, 'DONE');
+  assert.equal(dao.rows.get(a).status, 'DONE');
+  assert.equal(notified, 1);
+});
+
+test('earned so far counts done lessons, paid or not', () => {
+  const all = [
+    lesson({ id: 1, date: '2026-12-01', price: 100, status: 'DONE', paid: false }),
+    lesson({ id: 2, date: '2026-12-02', price: 80, paid: true }), // paid in advance, not taught yet
+  ];
+  const { summary } = weekView(all, '2026-11-30', 'ALL', '2026-11-30');
+  assert.equal(summary.earned, 100);
+  assert.equal(summary.unpaidCount, 1);
 });

@@ -1,6 +1,7 @@
 // What the list screen shows for one week: the same rules as LessonListViewModel.
 
 import { addDays, formatDay, formatDayMonth, mondayOf } from './dates.js';
+import { lessonStartMs } from './reminders.js';
 
 export const FILTERS = [
   { id: 'ALL', label: 'All' },
@@ -43,7 +44,8 @@ export function weekView(allLessons, weekStart, filter, todayIso) {
       label: `${formatDay(weekStart)}–${formatDayMonth(weekEnd)}`,
       isCurrentWeek: weekStart === mondayOf(todayIso),
       expected: sum(active),
-      earned: sum(active.filter((l) => l.paid)),
+      // Earned = lessons already taught (done), paid or not; "unpaid" keeps track of the money.
+      earned: sum(active.filter((l) => l.status === 'DONE')),
       lessonCount: active.length,
       unpaidCount: active.filter((l) => !l.paid).length,
     },
@@ -83,4 +85,17 @@ export function overlappingLessons(allLessons, draft) {
       return s < end && start < s + l.durationMinutes;
     })
     .sort(byDateAndTime);
+}
+
+export const lessonEndMs = (lesson) => lessonStartMs(lesson) + lesson.durationMinutes * 60_000;
+
+/** Scheduled lessons that have ended: the app marks them as done by itself. */
+export function finishedLessons(allLessons, nowMs) {
+  return allLessons.filter((l) => l.status === 'SCHEDULED' && lessonEndMs(l) <= nowMs);
+}
+
+/** When the next scheduled lesson ends, or null if there is none. */
+export function nextLessonEndMs(allLessons, nowMs) {
+  const ends = allLessons.filter((l) => l.status === 'SCHEDULED').map(lessonEndMs).filter((end) => end > nowMs);
+  return ends.length ? Math.min(...ends) : null;
 }
