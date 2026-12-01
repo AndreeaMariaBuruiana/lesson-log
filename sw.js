@@ -4,7 +4,7 @@
 // Strategy: answer from the cache at once, and refresh the cache in the background,
 // so a new version you publish is used from the next launch on.
 
-const CACHE = 'lesson-log-v3';
+const CACHE = 'lesson-log-v4';
 
 const APP_FILES = [
   './',
