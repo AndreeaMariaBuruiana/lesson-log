@@ -197,6 +197,8 @@ test('markDone updates the table and the list once, and skips missing lessons', 
   assert.equal(await repo.markDone([a, b, 99]), 1);
   assert.equal(repo.findLoaded(a).status, 'DONE');
   assert.equal(dao.rows.get(a).status, 'DONE');
+  assert.equal(repo.findLoaded(a).paid, true);
+  assert.equal(dao.rows.get(a).paid, true);
   assert.equal(notified, 1);
 });
 
